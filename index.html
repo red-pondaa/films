@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
+<meta name="boosty-server" content="">
 <meta charset="utf-8">
 <meta name="description" content="Фильмы, которые red_pondaa смотрел на стримах: оценки, записи стримов и ссылки на Кинопоиск.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%8E%AC</text></svg>">
@@ -344,6 +345,8 @@ nav svg,#up svg{width:32px;height:32px}
 .stage:fullscreen header{transition:opacity .22s ease}
 .stage:fullscreen.idle header:not(:has(:focus-visible)){opacity:0}
 @media(prefers-reduced-motion:reduce){.stage:fullscreen header{transition:none}}
+
+.screen video{position:absolute;inset:0;width:100%;height:100%;background:black}
 </style>
 </head>
 <body>
@@ -888,6 +891,7 @@ const SHEET_URL = "https://docs.google.com/spreadsheets/d/1Gi9gP-zSgAFUlZDpEgG_Q
   player.onclose = () => {
     showControls();
     desktop?.close();
+    screenBox.querySelector("video")?.pause();
     screenBox.replaceChildren();
     if (document.fullscreenElement === stage) document.exitFullscreen();
   };
@@ -918,6 +922,8 @@ const SHEET_URL = "https://docs.google.com/spreadsheets/d/1Gi9gP-zSgAFUlZDpEgG_Q
   function embed(url) {
     if (desktop) return url;
     const link = new URL(url);
+    if (link.hostname === "boosty.to" && link.pathname === "/ponda/posts/5c25608c-d673-4f12-b3cb-282a803fa5e0")
+      return "boosty";
     if (link.hostname === "live.vkvideo.ru")
       return link.origin + "/app/embed" + link.pathname.replace("/record/", "/") + "?autoplay=1";
     if (link.hostname === "www.twitch.tv" && location.hostname) {
@@ -947,6 +953,17 @@ const SHEET_URL = "https://docs.google.com/spreadsheets/d/1Gi9gP-zSgAFUlZDpEgG_Q
       const src = embed(url);
       if (!src) {
         screenBox.textContent = "Эта запись доступна по ссылке на площадке.";
+        return;
+      }
+      if (src === "boosty") {
+        const video = document.createElement("video");
+        video.controls = video.autoplay = video.playsInline = true;
+        video.setAttribute("controlslist","nofullscreen");
+        video.onerror = () => {
+          if (screenBox.contains(video)) screenBox.textContent = "Не удалось загрузить запись Boosty. Проверь подключение плеера или нажми «Открыть оригинал».";
+        };
+        screenBox.replaceChildren(video);
+        video.src = (document.querySelector('meta[name="boosty-server"]').content.trim().replace(/\/$/,"") || location.origin) + "/boosty";
         return;
       }
       const frame = document.createElement("iframe");
