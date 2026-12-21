@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta name="boosty-server" content="">
+<meta name="boosty-server" content="https://ponda-player.prutan2015.workers.dev">
 <meta charset="utf-8">
 <meta name="description" content="Фильмы, которые red_pondaa смотрел на стримах: оценки, записи стримов и ссылки на Кинопоиск.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%8E%AC</text></svg>">
@@ -956,14 +956,37 @@ const SHEET_URL = "https://docs.google.com/spreadsheets/d/1Gi9gP-zSgAFUlZDpEgG_Q
         return;
       }
       if (src === "boosty") {
+        const server = document.querySelector('meta[name="boosty-server"]').content.trim().replace(/\/$/,"");
+        const local = ["localhost","127.0.0.1"].includes(location.hostname);
+        if (!server && (!local || location.protocol === "file:")) {
+          screenBox.textContent = location.protocol === "file:"
+            ? "HTML открыт с диска. Запусти Ponda.py и используй открывшуюся вкладку."
+            : "Сервер Boosty не подключён. Для сайта нужен адрес Worker в boosty-server. На компьютере запусти Ponda.py.";
+          return;
+        }
         const video = document.createElement("video");
         video.controls = video.autoplay = video.playsInline = true;
         video.setAttribute("controlslist","nofullscreen");
-        video.onerror = () => {
-          if (screenBox.contains(video)) screenBox.textContent = "Не удалось загрузить запись Boosty. Проверь подключение плеера или нажми «Открыть оригинал».";
+        video.onerror = async () => {
+          let message = "Ошибка воспроизведения " + (video.error?.code || "") + ". Попробуй повторную загрузку.";
+          if (server) {
+            try {
+              const check = await fetch(server+"/status",{cache:"no-store",signal:AbortSignal.timeout(10000)});
+              if (!check.ok) message = "Boosty · "+(await check.text()).slice(0,200);
+            } catch { message = "Сервер Boosty недоступен. Проверь /status и версию Worker."; }
+          }
+          if (!server && local) {
+            try {
+              const response = await fetch("/boosty-status",{cache:"no-store"});
+              if (!response.ok || !(response.headers.get("content-type") || "").includes("application/json"))
+                message = "Сервер не поддерживает диагностику Boosty. Запусти Ponda.py и открой новую вкладку.";
+              else message = (await response.json()).error || message;
+            } catch { message = "Нет связи с локальным сервером. Перезапусти Ponda.py."; }
+          }
+          if (screenBox.contains(video)) screenBox.textContent = message;
         };
         screenBox.replaceChildren(video);
-        video.src = (document.querySelector('meta[name="boosty-server"]').content.trim().replace(/\/$/,"") || location.origin) + "/boosty";
+        video.src = (server || location.origin) + "/boosty";
         return;
       }
       const frame = document.createElement("iframe");
